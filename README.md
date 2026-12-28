@@ -85,7 +85,7 @@ Sleep ends on movement or any button. Left-hand mode flips the screen and the bu
 | Input below 7.5 V while heating, or above 23 V | heater off |
 | Interface stopped updating for 2 s | heater off |
 
-These protections were checked in simulation. Do not provoke them on purpose. The HS-01 has no current or handle sensor and no buzzer.
+Pulling the tip out, the boost time limit and low input voltage were verified on a real iron. The other protections were checked in simulation only. Do not provoke them on purpose. The HS-01 has no current or handle sensor and no buzzer.
 
 ## Temperature calibration
 
