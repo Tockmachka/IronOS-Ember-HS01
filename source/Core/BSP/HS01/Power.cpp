@@ -35,5 +35,22 @@ void power_check() {
   CH224KRequestedTick = now;
 }
 
+#ifdef EMBER_UI
+// Start the search from the voltage chosen in the menu; lower levels are still tried if it is refused
+void ch224kRequest(uint8_t volts) {
+  uint8_t level = 0;
+  while (level < sizeof(CH224KLevels) - 1 && CH224KLevels[level] > volts) {
+    level++;
+  }
+  if (level == CH224KLevel) {
+    return;
+  }
+  CH224KLevel = level;
+  setCH224KVoltage(CH224KLevels[level]);
+  CH224KSettled       = false;
+  CH224KRequestedTick = xTaskGetTickCount();
+}
+#endif
+
 // The CH224K does the PD negotiation, so IronOS sees a DC input
 bool getIsPoweredByDCIN() { return true; }

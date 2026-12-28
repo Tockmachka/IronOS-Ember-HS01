@@ -22,6 +22,10 @@
 #endif
 #endif
 
+#ifdef EMBER_UI
+#include "UI/ember/EmberCore.hpp"
+int32_t emberPowerLimit(int32_t limitX10); // UI/ember/EmberPort.cpp
+#endif
 static TickType_t          powerPulseWaitUnit          = 25 * TICKS_100MS;      // 2.5 s
 static TickType_t          powerPulseDurationUnit      = (5 * TICKS_100MS) / 2; // 250 ms
 TaskHandle_t               pidTaskNotification         = NULL;
@@ -87,6 +91,11 @@ void startPIDTask(void const *argument __unused) {
       TemperatureType_t currentTipTempInC = TipThermoModel::getTipInC(true);
 
       PIDTempTarget = currentTempTargetDegC;
+#ifdef EMBER_UI
+      if (!Ember::heaterAllowed()) {
+        PIDTempTarget = 0; // the interface has stopped running
+      }
+#endif
 #ifdef POW_DC
       // Never drive the tip below the DC minimum input voltage (9 V, or the battery cell cut-off). The soldering
       // mode exits on undervoltage as well, but only after its 2 s ADC settling delay; a 5 V USB host port would
@@ -363,6 +372,9 @@ int32_t getX10WattageLimits() {
       limit = (limit * percent) / 100;
     }
   }
+#endif
+#ifdef EMBER_UI
+  limit = emberPowerLimit(limit);
 #endif
   return limit;
 }

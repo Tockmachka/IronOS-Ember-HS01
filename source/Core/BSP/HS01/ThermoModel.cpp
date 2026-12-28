@@ -6,6 +6,9 @@
 #include "TipThermoModel.h"
 #include "Utils.hpp"
 #include "configuration.h"
+#ifdef EMBER_UI
+#include "../../Threads/UI/ember/EmberCore.hpp"
+#endif
 
 #ifdef TEMP_uV_LOOKUP_HS01
 // Stock firmware calibration: ADC pin voltage vs tip temperature, with a fixed 25 C cold junction (47 mV)
@@ -24,5 +27,11 @@ static const int     pinuVtoDegCItems = sizeof(pinuVtoDegC) / (2 * sizeof(pinuVt
 static const int32_t coldJunctionuV   = 47000; // Table voltage of 25 C
 
 // IronOS adds the handle temperature (25 C, refer to BSP.cpp), so return only the increase above it
-TemperatureType_t TipThermoModel::convertuVToDegC(uint32_t tipuVDelta) { return Utils::InterpolateLookupTable(pinuVtoDegC, pinuVtoDegCItems, tipuVDelta + coldJunctionuV) - 25; }
+TemperatureType_t TipThermoModel::convertuVToDegC(uint32_t tipuVDelta) {
+  int32_t degC = Utils::InterpolateLookupTable(pinuVtoDegC, pinuVtoDegCItems, tipuVDelta + coldJunctionuV);
+#ifdef EMBER_UI
+  degC = (Ember::correctTempCx10(degC * 10) + 5) / 10; // the user's calibration
+#endif
+  return degC - 25;
+}
 #endif // TEMP_uV_LOOKUP_HS01

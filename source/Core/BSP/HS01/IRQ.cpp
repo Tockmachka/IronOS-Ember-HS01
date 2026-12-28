@@ -8,6 +8,10 @@
 #include "Pins.h"
 #include "configuration.h"
 
+#ifdef EMBER_UI
+void sampleLoadADC(bool heating); // Setup.cpp
+#endif
+
 volatile uint16_t PWMSafetyTimer = 0;
 volatile uint8_t  pendingPWM     = 0;
 
@@ -17,6 +21,9 @@ static FramePhase framePhase = FramePhase::Drive;
 static void frameTimerTick() {
   switch (framePhase) {
   case FramePhase::Drive:
+#ifdef EMBER_UI
+    sampleLoadADC(PWMSafetyTimer && pendingPWM); // while the heater is still switching
+#endif
     TMR0_PWMActDataWidth(0);
     R32_TMR1_CNT_END = FRAME_TICK_CYCLES * holdoffTicks;
     framePhase       = FramePhase::Holdoff;

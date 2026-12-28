@@ -294,3 +294,148 @@ settings:
     max: 2500
     min: MIN_CALIBRATION_OFFSET
     name: CalibrationOffset2
+  - default: 0
+    increment: 1
+    max: 1
+    min: 0
+    name: EmberLang
+  - default: 300
+    increment: 1
+    max: 420
+    min: 100
+    name: EmberPreset1
+  - default: 330
+    increment: 1
+    max: 420
+    min: 100
+    name: EmberPreset2
+  - default: 360
+    increment: 1
+    max: 420
+    min: 100
+    name: EmberPreset3
+  - default: 0
+    increment: 1
+    max: 2
+    min: 0
+    name: EmberPresetActive
+  - default: 5
+    increment: 1
+    max: 60
+    min: 0
+    name: EmberSleepMin
+  - default: 10
+    increment: 1
+    max: 60
+    min: 0
+    name: EmberOffMin
+  - default: 60
+    increment: 1
+    max: 120
+    min: 10
+    name: EmberBoostSec
+  - default: 0
+    increment: 1
+    max: 1
+    min: 0
+    name: EmberView
+  - default: 3
+    increment: 1
+    max: 3
+    min: 0
+    name: EmberPd
+  - default: 0
+    increment: 1
+    max: 3
+    min: 0
+    name: EmberTip
+  - default: 150
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal1_1
+  - default: 250
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal1_2
+  - default: 350
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal1_3
+  - default: 150
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal2_1
+  - default: 250
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal2_2
+  - default: 350
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal2_3
+  - default: 150
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal3_1
+  - default: 250
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal3_2
+  - default: 350
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal3_3
+  - default: 150
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal4_1
+  - default: 250
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal4_2
+  - default: 350
+    increment: 1
+    max: 420
+    min: 90
+    name: EmberCal4_3
+  - default: 0
+    increment: 1
+    max: 65534
+    min: 0
+    name: EmberTotHours
+  - default: 0
+    increment: 1
+    max: 3599
+    min: 0
+    name: EmberTotSec
+  - default: 0
+    increment: 1
+    max: 65534
+    min: 0
+    name: EmberTotWh
+  - default: 0
+    increment: 1
+    max: 99
+    min: 0
+    name: EmberTotCWh
+  - default: 0
+    increment: 1
+    max: 1
+    min: 0
+    name: EmberAuto
+  - default: 1
+    increment: 1
+    max: 1
+    min: 0
+    name: EmberSag

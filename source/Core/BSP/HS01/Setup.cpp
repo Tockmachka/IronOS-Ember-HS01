@@ -118,6 +118,23 @@ void sampleADC() {
   vinADCSum = sampleChannel(VIN_ADC_CHANNEL, 10, 10);
 }
 
+#ifdef EMBER_UI
+static volatile uint16_t loadADCSum = 0;
+static volatile uint32_t loadSeq    = 0;
+
+void sampleLoadADC(bool heating) {
+  loadADCSum = heating ? sampleChannel(VIN_ADC_CHANNEL, 10, 10) : 0;
+  loadSeq++;
+}
+
+// seq, VBUS with the heater on and off, in the same raw units as getADCVin
+void getADCLoad(uint32_t &seq, uint16_t &load, uint16_t &idle) {
+  seq  = loadSeq;
+  load = loadADCSum;
+  idle = vinADCSum;
+}
+#endif
+
 uint16_t getADCVin(uint8_t sample) {
   static history<uint16_t, ADC_FILTER_LEN> filter = {{0}, 0, 0};
   if (sample) {

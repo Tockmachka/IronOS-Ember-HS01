@@ -81,8 +81,42 @@ enum SettingsOptions {
   BuzzerEnabled                  = 56, // Buzzer on/off (devices with a buzzer)
   LEDMode                        = 57, // Status LED mode
   CalibrationOffset2             = 58, // Calibration offset for the second tip socket
+#ifdef EMBER_UI
+  EmberLang                         = 59,
+  EmberPreset1                      = 60,
+  EmberPreset2                      = 61,
+  EmberPreset3                      = 62,
+  EmberPresetActive                 = 63,
+  EmberSleepMin                     = 64,
+  EmberOffMin                       = 65,
+  EmberBoostSec                     = 66,
+  EmberView                         = 67,
+  EmberPd                           = 68,
+  EmberTip                          = 69,
+  EmberCal1_1                       = 70,
+  EmberCal1_2                       = 71,
+  EmberCal1_3                       = 72,
+  EmberCal2_1                       = 73,
+  EmberCal2_2                       = 74,
+  EmberCal2_3                       = 75,
+  EmberCal3_1                       = 76,
+  EmberCal3_2                       = 77,
+  EmberCal3_3                       = 78,
+  EmberCal4_1                       = 79,
+  EmberCal4_2                       = 80,
+  EmberCal4_3                       = 81,
+  EmberTotHours                     = 82,
+  EmberTotSec                       = 83,
+  EmberTotWh                        = 84,
+  EmberTotCWh                       = 85,
+  EmberAuto                         = 86,
+  EmberSag                          = 87,
+  EmberFirst = EmberLang,
+  SettingsOptionsLength = 88, // End marker
+#else
   //
   SettingsOptionsLength = 59, // End marker
+#endif
 };
 
 // For every setting we need to store the min/max/increment values

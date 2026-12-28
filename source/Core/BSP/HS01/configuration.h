@@ -152,6 +152,7 @@
 #define HARDWARE_MAX_WATTAGE_X10 650
 #define TIP_THERMAL_MASS         65 // X10 watts to raise 1 deg C in 1 second
 // PI control with the stock firmware gains (Kp 35, Ki 1.75 per 100 ms, duty 0..3000 at 64 W)
+#define EMBER_UI // two-button Ember interface instead of the IronOS one
 #define TIP_CONTROL_PID
 #define TIP_PID_KP                   7
 #define TIP_PID_KI                   373

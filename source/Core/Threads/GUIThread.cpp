@@ -222,6 +222,10 @@ OperatingMode handle_post_init_state() {
 /* StartGUITask function */
 void startGUITask(void const *argument) {
   (void)argument;
+#ifdef EMBER_UI
+  void emberGuiTask();
+  emberGuiTask(); // never returns
+#endif
   prepareTranslations();
 
   OLED::initialize(); // start up the LCD
