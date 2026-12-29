@@ -164,7 +164,6 @@ struct Str {
 };
 static uint16_t toUnit(uint16_t c) { return get(oFahrenheit) ? (c * 9 + 2) / 5 + 32 : c; }
 static Str      deg(uint16_t c) { return Str().num(toUnit(c)).add("°"); }
-static Str      clockStr(uint32_t s) { return Str().num(s / 3600).add(":").num(s / 60 % 60, 2).add(":").num(s % 60, 2); }
 static Str      whStr(uint32_t cwh) { return Str().num(cwh / 100).add(".").num(cwh / 10 % 10).add(T(" Вт·г", " Wh", " Вт·ч")); }
 static Str      voltStr() { return Str().num(volts / 10).add(".").num(volts % 10).add(T("В", "V", "В")); }
 
@@ -270,7 +269,41 @@ static int text(const char *s, int x, int y, bool ink = true) {
   return x;
 }
 static void right(const char *s, int y, bool ink = true, int x = 128) { text(s, x - length(s) * 6, y, ink); }
-static void center(const char *s, int y) { text(s, 64 - length(s) * 3, y); }
+// Fixed-width cells have uneven side bearings. Use the actual lit columns
+// for centring, and the occupied rows to fit accents and descenders.
+static int centeredX(const char *s, int w, int mid = 64, uint16_t *rows = nullptr) {
+  int left = -1, end = 0, x = 0;
+  while (*s) {
+    const uint8_t id = glyph(next(s));
+    for (int i = 0; i < w; i++) {
+      const int      col  = (i * 12 + 6) / w;
+      const uint16_t bits = w == 6 ? font6x8[id][i] : font12x16[id][col] | (font12x16[id][col + 12] << 8);
+      if (bits) {
+        if (left < 0) {
+          left = x + i;
+        }
+        end = x + i + 1;
+        if (rows) {
+          *rows |= bits;
+        }
+      }
+    }
+    x += w;
+  }
+  return mid - (left + end + 1) / 2;
+}
+static void statsRow(uint32_t seconds, uint32_t cwh, int y) {
+  const Str energy = whStr(cwh);
+  Str time;
+  time.num(seconds / 3600).add(":").num(seconds / 60 % 60, 2);
+  // Keep hours and minutes when the two lifetime counters fill the row.
+  if ((time.n + 3 + length(energy.c)) * 6 <= 128) {
+    time.add(":").num(seconds % 60, 2);
+  }
+  text(time.c, 0, y);
+  right(energy.c, y);
+}
+static void center(const char *s, int y) { text(s, centeredX(s, 6), y); }
 // The 12x16 font stretched to w x h per character
 static void big(const char *s, int x, int y, int h = 16, bool ink = true, int w = 12) {
   while (*s) {
@@ -287,10 +320,33 @@ static void big(const char *s, int x, int y, int h = 16, bool ink = true, int w 
     x += w;
   }
 }
-static void title(const char *a, const char *b = "") {
+static void centeredBig(const char *s, int top, int height, int w = 12) {
+  uint16_t  rows = 0;
+  const int x    = centeredX(s, w, 64, &rows);
+  if (!rows) {
+    return;
+  }
+  const int first = __builtin_ctz(rows), bottom = 32 - __builtin_clz(rows);
+  const int inkHeight = bottom - first;
+  if (inkHeight <= height) {
+    big(s, x, top + (height - inkHeight) / 2 - first, 16, true, w);
+  } else {
+    big(s, x, top, 16 - (bottom - height), true, w);
+  }
+}
+static int title(const char *a, const char *b = "") {
   text(a, 0, 0);
   right(b, 0);
-  rect(0, 8, 128, 1);
+  // Some letters use the eighth row of the small font.
+  int line = 8;
+  for (int x = 0; x < 128; x++) {
+    if (fb[x] & 0x80) {
+      line = 9;
+      break;
+    }
+  }
+  rect(0, line, 128, 1);
+  return line + 2;
 }
 static void message(const char *a, const char *b, const char *c) {
   center(a, 2);
@@ -310,7 +366,7 @@ static const char *modeName() {
   case Mode::Sleep:
     return T("Сон", "Sleep", "Сон");
   case Mode::Standby:
-    return temp >= 50 ? T("Остигає", "Cooling", "Остывает") : T("Готовий", "Ready", "Готов");
+    return temp >= 50 ? T("Остигає", "Cooling", "Охлаждение") : T("Готовий", "Ready", "Готов");
   default:
     return temp + 6 < activeTarget() ? T("Нагрів", "Heating", "Нагрев") : T("Паяння", "Solder", "Пайка");
   }
@@ -352,7 +408,8 @@ static void drawMain() {
     return drawGraph();
   }
   const Str tt = deg(temp);
-  big(tt.c, 48 - length(tt.c) * 12, 0, 23);
+  const int digits = length(tt.c), width = digits > 4 ? 9 : 12;
+  big(tt.c, 48 - digits * width, 2, 23, true, width);
   int w = watts * 44 / limitW();
   w     = w > 44 ? 44 : w;
   rect(0, 25, 48, 7);
@@ -369,7 +426,7 @@ static void drawMain() {
   if (cur == Mode::Standby) {
     text(voltStr().c, x, 23);
   } else if (cur == Mode::Sleep) {
-    text(T("рух будить", "move wakes", "Шевельни"), x, 23);
+    text(T("рух будить", "move wakes", "Подвигай"), x, 23);
   } else if (sagging && Port::ms() / 1000 % 2) {
     text(T("слабк. блок", "weak PSU", "Слабый БП"), x, 23);
   } else {
@@ -388,20 +445,29 @@ static void drawMain() {
 static void drawEntry(const char *section, const char *name, const char *detail, uint8_t n) {
   text(section, 0, 0);
   right(Str().num(sel + 1).add("/").num(n).c, 0);
-  const int len = length(name), w = len > 10 ? 10 : 12;
-  big(name, 64 - len * w / 2, 8, 16, true, w);
-  text("<", 0, 24);
-  right(">", 24);
-  center(detail, 24);
+  centeredBig(name, 8, 16, length(name) > 10 ? 10 : 12);
+  text("<", 1, 25);
+  right(">", 25);
+  if (detail) {
+    center(detail, 25);
+  } else {
+    // The direction marker follows the centred verb, outside its bounds.
+    const char *hold = T("тримай", "hold", "Удерживай");
+    const int   end  = text(hold, centeredX(hold, 6), 25);
+    text(">", end + 4, 25);
+  }
 }
 
 static void draw() {
   memset(fb, 0, sizeof(fb));
   switch (cur) {
-  case Mode::Boot:
-    big("EMBER", 34, 4);
-    rect(24, 27, (Port::ms() - modeSince) * 80 / 1500 < 80 ? (Port::ms() - modeSince) * 80 / 1500 : 80, 2);
+  case Mode::Boot: {
+    big("EMBER", centeredX("EMBER", 12), 5);
+    const uint32_t elapsed = Port::ms() - modeSince;
+    const int half = elapsed < 1500 ? (elapsed * 29 + 1499) / 1500 : 29;
+    rect(64 - half, 25, half * 2, 2);
     break;
+  }
   case Mode::Standby:
   case Mode::Work:
   case Mode::Boost:
@@ -410,37 +476,37 @@ static void draw() {
     break;
   case Mode::Menu:
     if (cat < 0) {
-      drawEntry(T("Меню", "Menu", "Меню"), catName(sel), T("тримай >", "hold >", "Зажми >"), 4);
+      drawEntry(T("Меню", "Menu", "Меню"), catName(sel), nullptr, 4);
     } else {
       const Item it = CATS[cat][sel];
       const Str  v  = value(it);
-      drawEntry(catName(cat), itemName(it), v.n ? v.c : T("тримай >", "hold >", "Зажми >"), CAT_LEN[cat]);
+      drawEntry(catName(cat), itemName(it), v.n ? v.c : nullptr, CAT_LEN[cat]);
     }
     break;
   case Mode::Edit: {
-    title(itemName(key));
+    const int top = title(itemName(key));
     const Str v = value(key);
     if (length(v.c) <= 8) {
-      big(v.c, 64 - length(v.c) * 6, 9);
+      centeredBig(v.c, top, 24 - top);
     } else {
-      center(v.c, 13);
+      center(v.c, 14);
     }
-    text("-", 2, 13);
-    text("+", 120, 13);
-    center(T("тримай > зберегти", "hold > to save", "Зажми >: сохранить"), 24);
+    text("-", 2, 14);
+    text("+", 120, 14);
+    center(T("тримай > зберегти", "hold > to save", "Удерживай > сохранить"), 25);
     break;
   }
   case Mode::Calib: {
     title(T("Калібрування", "Calibration", "Калибровка"), Str().num(calStep + 1).add("/3").c);
-    text(T("паяльник", "iron", "паяльник"), 0, 9);
-    right(T("термометр", "meter", "термометр"), 9);
-    big(deg(150 + calStep * 100).c, 0, 17);
+    text(T("паяльник", "iron", "паяльник"), 0, 10);
+    right(T("термометр", "meter", "термометр"), 10);
+    big(deg(150 + calStep * 100).c, 0, 18);
     const Str m = deg(meas);
-    big(m.c, 128 - length(m.c) * 12, 17);
+    big(m.c, 128 - length(m.c) * 12, 18);
     break;
   }
   case Mode::CalDone:
-    message(T("Відкалібровано", "Calibrated", "Готово"), T("3 точки збережено", "3 points saved", "3 точки сохранены"), T("тримай: назад", "hold: back", "Зажми для возврата"));
+    message(T("Відкалібровано", "Calibrated", "Готово"), T("3 точки збережено", "3 points saved", "3 точки сохранены"), T("тримай: назад", "hold: back", "Назад: удерживай"));
     break;
   case Mode::Reset:
     title(T("Скинути все?", "Reset all?", "Сбросить всё?"));
@@ -450,24 +516,24 @@ static void draw() {
       if (on) {
         rect(i ? 72 : 8, 12, 48, 18);
       }
-      big(s, (i ? 96 : 32) - length(s) * 6, 13, 16, !on);
+      big(s, centeredX(s, 12, i ? 96 : 32), 14, 16, !on);
     }
     break;
   case Mode::Stats: {
     const uint32_t totalS = (uint32_t)get(oTotHours) * 3600 + get(oTotSec), totalC = (uint32_t)get(oTotWh) * 100 + get(oTotCWh);
     title(T("Час", "Time", "Время"), T("Енергія", "Energy", "Энергия"));
-    text(clockStr(sessionMs / 1000).c, 0, 12);
-    right(whStr(sessionCWh).c, 12);
-    text(clockStr(totalS).c, 0, 23);
-    right(whStr(totalC).c, 23);
+    statsRow(sessionMs / 1000, sessionCWh, 12);
+    statsRow(totalS, totalC, 23);
     break;
   }
   case Mode::Service:
-    title(T("Сервіс", "Service", "Сервис"), serviceHot ? T("гріє", "heating", "нагрев") : T("тримай > гріти", "hold > heat", "Греть: зажми >"));
-    text(voltStr().c, 0, 10);
-    right(Str().num(watts).add(T(" Вт", " W", " Вт")).c, 10);
-    text(Str().add(T("жало ", "tip ", "жало ")).add(deg(temp).c).c, 0, 17);
-    right(Str().add(T("ціль ", "set ", "цель ")).add(deg(get(oTarget)).c).c, 17);
+    // Four 7-pixel lines leave room for gutters, but not a separator.
+    text(T("Сервіс", "Service", "Сервис"), 0, 0);
+    right(serviceHot ? T("гріє", "heating", "нагрев") : T("тримай > гріти", "hold > heat", "Удерживай >"), 0);
+    text(voltStr().c, 0, 8);
+    right(Str().add(serviceHot ? "" : T("", "", "нагрев ")).num(watts).add(T(" Вт", " W", " Вт")).c, 8);
+    text(Str().add(T("жало ", "tip ", "жало ")).add(deg(temp).c).c, 0, 16);
+    right(Str().add(T("ціль ", "set ", "цель ")).add(deg(get(oTarget)).c).c, 16);
     text(T("датчик руху:", "motion:", "датчик движения:"), 0, 24);
     right(Port::movedAt() && Port::ms() - Port::movedAt() < 500 ? "1" : "0", 24);
     break;
@@ -479,7 +545,7 @@ static void draw() {
     right(T("кулька", "ball", "шарик"), 23);
     break;
   case Mode::NoTip:
-    message(T("Немає жала", "No tip", "Нет жала"), T("Нагрів вимкнено", "Heater off", "Нагрев отключён"), T("тримай < меню", "hold < menu", "Зажми <: меню"));
+    message(T("Немає жала", "No tip", "Нет жала"), T("Нагрів вимкнено", "Heater off", "Нагрев отключён"), T("тримай < меню", "hold < menu", "Удерживай <: меню"));
     break;
   case Mode::LowV:
     message(T("Замала напруга", "Voltage too low", "Низкое напряжение"), voltStr().c, T("натисни: далі", "press: go on", "Нажми для возврата"));
