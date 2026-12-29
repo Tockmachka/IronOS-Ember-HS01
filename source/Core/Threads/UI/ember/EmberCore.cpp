@@ -27,7 +27,10 @@ static volatile bool     sagging;
 
 static uint16_t get(uint8_t o) { return Port::get(o); }
 static void     set(uint8_t o, uint16_t v) { Port::set(o, v); }
-static const char *T(const char *uk, const char *en) { return get(oLang) ? en : uk; }
+static const char *T(const char *uk, const char *en, const char *ru) {
+  const uint16_t lang = get(oLang);
+  return lang == 2 ? ru : lang == 1 ? en : uk;
+}
 
 Mode mode() { return cur; }
 bool heaterAllowed() { return Port::ms() - lastFrame < 2000; }
@@ -114,7 +117,7 @@ static Range range(Item k) {
   case SLEEPT:
     return {oSleepTemp, 100, 200, 10};
   case LANG:
-    return {oLang, 0, 1, 1};
+    return {oLang, 0, 2, 1};
   case HAND:
     return {oLeftHand, 0, 1, 1};
   case UNIT:
@@ -128,7 +131,9 @@ static Range range(Item k) {
 static void change(int d) {
   const Range r = range(key);
   int32_t     v = get(r.opt) + d * r.step;
-  if (r.max == 1) {
+  if (key == LANG) {
+    v = v < r.min ? r.max : v > r.max ? r.min : v;
+  } else if (r.max == 1) {
     v = !get(r.opt);
   }
   set(r.opt, v < r.min ? r.min : v > r.max ? r.max : v);
@@ -160,16 +165,17 @@ struct Str {
 static uint16_t toUnit(uint16_t c) { return get(oFahrenheit) ? (c * 9 + 2) / 5 + 32 : c; }
 static Str      deg(uint16_t c) { return Str().num(toUnit(c)).add("°"); }
 static Str      clockStr(uint32_t s) { return Str().num(s / 3600).add(":").num(s / 60 % 60, 2).add(":").num(s % 60, 2); }
-static Str      whStr(uint32_t cwh) { return Str().num(cwh / 100).add(".").num(cwh / 10 % 10).add(T(" Вт·г", " Wh")); }
-static Str      voltStr() { return Str().num(volts / 10).add(".").num(volts % 10).add(T("В", "V")); }
+static Str      whStr(uint32_t cwh) { return Str().num(cwh / 100).add(".").num(cwh / 10 % 10).add(T(" Вт·г", " Wh", " Вт·ч")); }
+static Str      voltStr() { return Str().num(volts / 10).add(".").num(volts % 10).add(T("В", "V", "В")); }
 
 static const char *itemName(Item k) {
   static const char *const uk[] = {"Пресет 1", "Пресет 2", "Пресет 3", "Буст", "Ліміт бусту", "Крок", "Жало", "Калібрування", "Автостарт", "Напруга PD", "Ліміт", "Слабк. блок", "Заснути", "Вимкнути", "Темп. сну", "Мова", "Рука", "Одиниці", "Яскравість", "Екран", "Статистика", "Сервіс", "Скинути все", "Про паяльник"};
   static const char *const en[] = {"Preset 1", "Preset 2", "Preset 3", "Boost", "Boost limit", "Step", "Tip", "Calibration", "Auto heat", "PD voltage", "Power limit", "Weak PSU", "Sleep after", "Turn off", "Sleep temp", "Language", "Hand", "Units", "Brightness", "Screen", "Statistics", "Service", "Reset all", "About"};
-  return T(uk[k], en[k]);
+  static const char *const ru[] = {"Пресет 1", "Пресет 2", "Пресет 3", "Буст", "Время буста", "Шаг", "Жало", "Калибровка", "Автонагрев", "Напряж. PD", "Макс. мощн.", "Слабый БП", "Сон через", "Выкл. через", "Темп. сна", "Язык", "Рука", "Единицы", "Яркость", "Экран", "Статистика", "Сервис", "Сбросить всё", "О паяльнике"};
+  return T(uk[k], en[k], ru[k]);
 }
 static const char *catName(uint8_t c) {
-  return c == 0 ? T("Паяння", "Soldering") : c == 1 ? T("Живлення", "Power") : c == 2 ? T("Сон", "Sleep") : T("Система", "System");
+  return c == 0 ? T("Паяння", "Soldering", "Пайка") : c == 1 ? T("Живлення", "Power", "Питание") : c == 2 ? T("Сон", "Sleep", "Сон") : T("Система", "System", "Система");
 }
 static Str value(Item k) {
   if (k == CALIB || k >= STATS) {
@@ -184,29 +190,29 @@ static Str value(Item k) {
   case SLEEPT:
     return deg(v);
   case BMAX:
-    return Str().num(v).add(T(" с", " s"));
+    return Str().num(v).add(T(" с", " s", " с"));
   case STEP:
     return Str().num(v).add("°");
   case AUTO:
   case SAG:
-    return Str().add(v ? T("увімк", "on") : T("вимк", "off"));
+    return Str().add(v ? T("увімк", "on", "вкл") : T("вимк", "off", "выкл"));
   case TIP:
     return Str().num(v + 1);
   case VOLT:
-    return Str().num(PDV[v & 3]).add(T(" В", " V"));
+    return Str().num(PDV[v & 3]).add(T(" В", " V", " В"));
   case LIMIT:
-    return Str().num(limitW()).add(T(" Вт", " W"));
+    return Str().num(limitW()).add(T(" Вт", " W", " Вт"));
   case SLEEPMIN:
   case OFFMIN:
-    return v ? Str().num(v).add(T(" хв", " min")) : Str().add(T("вимк", "off"));
+    return v ? Str().num(v).add(T(" хв", " min", " мин")) : Str().add(T("вимк", "off", "выкл"));
   case LANG:
-    return Str().add(v ? "ENG" : "УКР");
+    return Str().add(T("УКР", "ENG", "РУС"));
   case HAND:
-    return Str().add(v ? T("ліва", "left") : T("права", "right"));
+    return Str().add(v ? T("ліва", "left", "левая") : T("права", "right", "правая"));
   case UNIT:
     return Str().add(v ? "°F" : "°C");
   case VIEW:
-    return Str().add(v ? T("графік", "graph") : T("звичайний", "normal"));
+    return Str().add(v ? T("графік", "graph", "график") : T("звичайний", "normal", "обычный"));
   default:
     return Str().num(v);
   }
@@ -300,13 +306,13 @@ static uint8_t       histAt;
 static const char *modeName() {
   switch (cur) {
   case Mode::Boost:
-    return T("БУСТ", "BOOST");
+    return T("БУСТ", "BOOST", "БУСТ");
   case Mode::Sleep:
-    return T("Сон", "Sleep");
+    return T("Сон", "Sleep", "Сон");
   case Mode::Standby:
-    return temp >= 50 ? T("Остигає", "Cooling") : T("Готовий", "Ready");
+    return temp >= 50 ? T("Остигає", "Cooling", "Остывает") : T("Готовий", "Ready", "Готов");
   default:
-    return temp + 6 < activeTarget() ? T("Нагрів", "Heating") : T("Паяння", "Solder");
+    return temp + 6 < activeTarget() ? T("Нагрів", "Heating", "Нагрев") : T("Паяння", "Solder", "Пайка");
   }
 }
 static void drawGraph() {
@@ -314,7 +320,7 @@ static void drawGraph() {
   const int      x    = text(deg(temp).c, 0, 0);
   text("/", x, 0);
   text(deg(goal).c, x + 6, 0);
-  right(Str().num(watts).add(T("Вт", "W")).c, 0);
+  right(Str().num(watts).add(T("Вт", "W", "Вт")).c, 0);
   int lo = temp < goal ? temp : goal, hi = temp > goal ? temp : goal;
   for (uint8_t i = 0; i < HIST; i++) {
     if (histT[i]) {
@@ -359,15 +365,15 @@ static void drawMain() {
     rect(x - 1, 0, 67, 10);
   }
   text(modeName(), x, 1, !hot);
-  text(Str().add(cur == Mode::Sleep ? T("тримає ", "hold ") : T("ціль ", "set ")).add(deg(activeTarget()).c).c, x, 12);
+  text(Str().add(cur == Mode::Sleep ? T("тримає ", "hold ", "цель ") : T("ціль ", "set ", "цель ")).add(deg(activeTarget()).c).c, x, 12);
   if (cur == Mode::Standby) {
     text(voltStr().c, x, 23);
   } else if (cur == Mode::Sleep) {
-    text(T("рух будить", "move wakes"), x, 23);
+    text(T("рух будить", "move wakes", "Шевельни"), x, 23);
   } else if (sagging && Port::ms() / 1000 % 2) {
-    text(T("слабк. блок", "weak PSU"), x, 23);
+    text(T("слабк. блок", "weak PSU", "Слабый БП"), x, 23);
   } else {
-    text(Str().num((volts + 5) / 10).add(T("В ", "V ")).num(watts).add(T("Вт", "W")).c, x, 23);
+    text(Str().num((volts + 5) / 10).add(T("В ", "V ", "В ")).num(watts).add(T("Вт", "W", "Вт")).c, x, 23);
   }
   for (uint8_t i = 0; i < 3; i++) {
     const bool on = i == get(oPreset) && get(oTarget) == get(oP1 + i);
@@ -404,11 +410,11 @@ static void draw() {
     break;
   case Mode::Menu:
     if (cat < 0) {
-      drawEntry(T("Меню", "Menu"), catName(sel), T("тримай >", "hold >"), 4);
+      drawEntry(T("Меню", "Menu", "Меню"), catName(sel), T("тримай >", "hold >", "Зажми >"), 4);
     } else {
       const Item it = CATS[cat][sel];
       const Str  v  = value(it);
-      drawEntry(catName(cat), itemName(it), v.n ? v.c : T("тримай >", "hold >"), CAT_LEN[cat]);
+      drawEntry(catName(cat), itemName(it), v.n ? v.c : T("тримай >", "hold >", "Зажми >"), CAT_LEN[cat]);
     }
     break;
   case Mode::Edit: {
@@ -421,26 +427,26 @@ static void draw() {
     }
     text("-", 2, 13);
     text("+", 120, 13);
-    center(T("тримай > зберегти", "hold > to save"), 24);
+    center(T("тримай > зберегти", "hold > to save", "Зажми >: сохранить"), 24);
     break;
   }
   case Mode::Calib: {
-    title(T("Калібрування", "Calibration"), Str().num(calStep + 1).add("/3").c);
-    text(T("паяльник", "iron"), 0, 9);
-    right(T("термометр", "meter"), 9);
+    title(T("Калібрування", "Calibration", "Калибровка"), Str().num(calStep + 1).add("/3").c);
+    text(T("паяльник", "iron", "паяльник"), 0, 9);
+    right(T("термометр", "meter", "термометр"), 9);
     big(deg(150 + calStep * 100).c, 0, 17);
     const Str m = deg(meas);
     big(m.c, 128 - length(m.c) * 12, 17);
     break;
   }
   case Mode::CalDone:
-    message(T("Відкалібровано", "Calibrated"), T("3 точки збережено", "3 points saved"), T("тримай: назад", "hold: back"));
+    message(T("Відкалібровано", "Calibrated", "Готово"), T("3 точки збережено", "3 points saved", "3 точки сохранены"), T("тримай: назад", "hold: back", "Зажми для возврата"));
     break;
   case Mode::Reset:
-    title(T("Скинути все?", "Reset all?"));
+    title(T("Скинути все?", "Reset all?", "Сбросить всё?"));
     for (uint8_t i = 0; i < 2; i++) {
       const bool  on = yes == (i == 1);
-      const char *s  = i ? T("Так", "Yes") : T("Ні", "No");
+      const char *s  = i ? T("Так", "Yes", "Да") : T("Ні", "No", "Нет");
       if (on) {
         rect(i ? 72 : 8, 12, 48, 18);
       }
@@ -449,7 +455,7 @@ static void draw() {
     break;
   case Mode::Stats: {
     const uint32_t totalS = (uint32_t)get(oTotHours) * 3600 + get(oTotSec), totalC = (uint32_t)get(oTotWh) * 100 + get(oTotCWh);
-    title(T("Час", "Time"), T("Енергія", "Energy"));
+    title(T("Час", "Time", "Время"), T("Енергія", "Energy", "Энергия"));
     text(clockStr(sessionMs / 1000).c, 0, 12);
     right(whStr(sessionCWh).c, 12);
     text(clockStr(totalS).c, 0, 23);
@@ -457,38 +463,38 @@ static void draw() {
     break;
   }
   case Mode::Service:
-    title(T("Сервіс", "Service"), serviceHot ? T("гріє", "heating") : T("тримай > гріти", "hold > heat"));
+    title(T("Сервіс", "Service", "Сервис"), serviceHot ? T("гріє", "heating", "нагрев") : T("тримай > гріти", "hold > heat", "Греть: зажми >"));
     text(voltStr().c, 0, 10);
-    right(Str().num(watts).add(T(" Вт", " W")).c, 10);
-    text(Str().add(T("жало ", "tip ")).add(deg(temp).c).c, 0, 17);
-    right(Str().add(T("ціль ", "set ")).add(deg(get(oTarget)).c).c, 17);
-    text(T("датчик руху:", "motion:"), 0, 24);
+    right(Str().num(watts).add(T(" Вт", " W", " Вт")).c, 10);
+    text(Str().add(T("жало ", "tip ", "жало ")).add(deg(temp).c).c, 0, 17);
+    right(Str().add(T("ціль ", "set ", "цель ")).add(deg(get(oTarget)).c).c, 17);
+    text(T("датчик руху:", "motion:", "датчик движения:"), 0, 24);
     right(Port::movedAt() && Port::ms() - Port::movedAt() < 500 ? "1" : "0", 24);
     break;
   case Mode::About:
-    title(T("Про паяльник", "About"));
+    title(T("Про паяльник", "About", "О паяльнике"));
     text("Ember 0.3 RC", 0, 12);
     right("HS-01", 12);
-    text(T("Датчик руху", "Motion"), 0, 23);
-    right(T("кулька", "ball"), 23);
+    text(T("Датчик руху", "Motion", "Датчик движения"), 0, 23);
+    right(T("кулька", "ball", "шарик"), 23);
     break;
   case Mode::NoTip:
-    message(T("Немає жала", "No tip"), T("Нагрів вимкнено", "Heater off"), T("тримай < меню", "hold < menu"));
+    message(T("Немає жала", "No tip", "Нет жала"), T("Нагрів вимкнено", "Heater off", "Нагрев отключён"), T("тримай < меню", "hold < menu", "Зажми <: меню"));
     break;
   case Mode::LowV:
-    message(T("Замала напруга", "Voltage too low"), voltStr().c, T("натисни: далі", "press: go on"));
+    message(T("Замала напруга", "Voltage too low", "Низкое напряжение"), voltStr().c, T("натисни: далі", "press: go on", "Нажми для возврата"));
     break;
   case Mode::HighV:
-    message(T("Зависока напруга", "Voltage too high"), voltStr().c, T("від'єднай живлення", "unplug the power"));
+    message(T("Зависока напруга", "Voltage too high", "Высокое напряжение"), voltStr().c, T("від'єднай живлення", "unplug the power", "Отключи питание"));
     break;
   case Mode::Over:
-    message(T("Перегрів", "Overheat"), T("Нагрів вимкнено", "Heater off"), T("від'єднай живлення", "unplug the power"));
+    message(T("Перегрів", "Overheat", "Перегрев"), T("Нагрів вимкнено", "Heater off", "Нагрев отключён"), T("від'єднай живлення", "unplug the power", "Отключи питание"));
     break;
   case Mode::NoHeat:
-    message(T("Не гріється", "Not heating"), T("Перевір жало", "Check the tip"), T("натисни: далі", "press: go on"));
+    message(T("Не гріється", "Not heating", "Нет нагрева"), T("Перевір жало", "Check the tip", "Проверь жало"), T("натисни: далі", "press: go on", "Нажми для возврата"));
     break;
   case Mode::Stuck:
-    message(T("Не вимикається!", "Heater stuck on!"), T("Жало гріється саме", "Tip heats by itself"), T("ВІД'ЄДНАЙ ЖИВЛЕННЯ", "UNPLUG THE POWER"));
+    message(T("Не вимикається!", "Heater stuck on!", "Нагрев не отключился"), T("Жало гріється саме", "Tip heats by itself", "Жало греется само"), T("ВІД'ЄДНАЙ ЖИВЛЕННЯ", "UNPLUG THE POWER", "ОТКЛЮЧИ ПИТАНИЕ"));
     break;
   default:
     break;
